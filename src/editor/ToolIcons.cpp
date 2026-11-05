@@ -6,6 +6,8 @@
 #include <math.h>
 #include <string.h>
 
+#include <vector>
+
 #include "ToolIconData.h"
 
 namespace airshot {
@@ -16,6 +18,54 @@ static_assert(sizeof(kToolIcons) / sizeof(kToolIcons[0]) == kToolCount,
 	"one vector icon per tool");
 static_assert(sizeof(kActionIcons) / sizeof(kActionIcons[0]) == kIconCount,
 	"one vector icon per action");
+
+// HVIF style types (src/libs/icon/flat_icon/FlatIconFormat.h).
+enum {
+	kStyleSolid = 1,
+	kStyleGradient = 2,
+	kStyleSolidNoAlpha = 3,
+	kStyleGray = 4,
+	kStyleGrayNoAlpha = 5,
+};
+
+
+// The icon with every solid style recoloured to color, its alpha kept. All
+// artwork is a monochrome mask, so this tints it without touching the pixels
+// afterwards: air/OS remembers the vector data behind a bitmap that
+// BIconUtils::GetVectorIcon() filled and rasterizes it again at the screen's
+// density, as long as the bitmap's bits are left as they were. Empty when the
+// icon has a style this cannot recolour.
+std::vector<uint8> TintedIcon(const VectorIcon& icon, rgb_color color)
+{
+	std::vector<uint8> result;
+	if (icon.size < 5 || memcmp(icon.data, "ncif", 4) != 0)
+		return result;
+	size_t offset = 5;
+	result.assign(icon.data, icon.data + offset);
+	for (uint8 i = 0; i < icon.data[4]; i++) {
+		if (offset >= icon.size)
+			return std::vector<uint8>();
+		const uint8* source = icon.data + offset;
+		size_t length;
+		switch (source[0]) {
+			case kStyleSolid: length = 5; break;
+			case kStyleSolidNoAlpha: length = 4; break;
+			case kStyleGray: length = 3; break;
+			case kStyleGrayNoAlpha: length = 2; break;
+			default: return std::vector<uint8>();
+		}
+		if (offset + length > icon.size)
+			return std::vector<uint8>();
+		uint8 alpha = source[0] == kStyleSolid || source[0] == kStyleGray
+			? source[length - 1] : 255;
+		offset += length;
+		uint8 style[] = {kStyleSolid, color.red, color.green, color.blue, alpha};
+		result.insert(result.end(), style, style + sizeof(style));
+	}
+	result.insert(result.end(), icon.data + offset, icon.data + icon.size);
+	return result;
+}
+
 
 BBitmap* RenderIcon(const VectorIcon& icon, float size)
 {
@@ -30,14 +80,20 @@ BBitmap* RenderIcon(const VectorIcon& icon, float size)
 	memset(bitmap->Bits(), 0, bitmap->BitsLength());
 	// The native vector rasterizer supplies coverage directly, avoiding the
 	// app_server's offscreen drawing/alpha quirks and any font dependency.
+	rgb_color color = ui_color(B_PANEL_TEXT_COLOR);
+	std::vector<uint8> tinted = TintedIcon(icon, color);
+	if (!tinted.empty()) {
+		if (BIconUtils::GetVectorIcon(tinted.data(), tinted.size(), bitmap) == B_OK)
+			return bitmap;
+		memset(bitmap->Bits(), 0, bitmap->BitsLength());
+	}
 	if (BIconUtils::GetVectorIcon(icon.data, icon.size, bitmap) != B_OK) {
 		delete bitmap;
 		return NULL;
 	}
 
-	// All artwork is a monochrome mask. Preserve its antialiased coverage
-	// and transparent cut-outs while matching the current panel text colour.
-	rgb_color color = ui_color(B_PANEL_TEXT_COLOR);
+	// Fallback: tint the mask's pixels, preserving its antialiased coverage
+	// and transparent cut-outs. This one stays at 1x on a scaled screen.
 	for (int32 y = 0; y < pixels; y++) {
 		uint8* pixel = (uint8*)bitmap->Bits() + y * bitmap->BytesPerRow();
 		for (int32 x = 0; x < pixels; x++, pixel += 4) {
