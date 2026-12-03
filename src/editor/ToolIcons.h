@@ -35,7 +35,8 @@ enum ActionIcon {
 const char* ToolName(Tool tool);
 char ToolShortcut(Tool tool);
 
-BBitmap* MakeToolIcon(Tool tool, float size);
-BBitmap* MakeActionIcon(ActionIcon icon, float size);
+// Tinted with the panel text colour, or with *tint (the touch tool bar's).
+BBitmap* MakeToolIcon(Tool tool, float size, const rgb_color* tint = NULL);
+BBitmap* MakeActionIcon(ActionIcon icon, float size, const rgb_color* tint = NULL);
 
 }  // namespace airshot

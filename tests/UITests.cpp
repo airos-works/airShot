@@ -13,6 +13,7 @@
 #include "ui/MainWindow.h"
 #include "ui/SettingsWindow.h"
 #include "editor/EditorWindow.h"
+#include "ui/Mobile.h"
 using namespace airshot;
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #c); ++failures; } } while (0)
@@ -131,6 +132,77 @@ int main()
         CHECK(canvas != nullptr);
         if (canvas) CHECK(std::fabs(canvas->Zoom() - 0.5f) < 0.01f);
         scaled->Quit();
+
+        // air/OS Mobile: into the touch layout and back (the shell sends
+        // B_MOBILE_VIEW_CHANGED) leaves the desktop windows as they were.
+        auto mobile = [](BWindow* window, bool on) {
+            BMessage changed(BMobileKit::B_MOBILE_VIEW_CHANGED);
+            changed.AddBool("mobile", on);
+            window->PostMessage(&changed);
+            snooze(150000);
+        };
+        auto* launcher = new MainWindow(settings);
+        launcher->Show(); snooze(100000);
+        launcher->Lock();
+        BRect launcherFrame = launcher->Frame();
+        launcher->Unlock();
+        mobile(launcher, true);
+        launcher->Lock();
+        CHECK(launcher->IsMobile());
+        CHECK(launcher->FindView("menu")->IsHidden());
+        CHECK(!launcher->FindView("mobile-body")->IsHidden());
+        launcher->ResizeTo(719, 1100);
+        launcher->UpdateIfNeeded();
+        CheckWindow(launcher);
+        BView* shutter = launcher->FindView("mobile-shutter");
+        CHECK(shutter != nullptr && shutter->Frame().Height() >= BMobileKit::TargetSize() * 2);
+        launcher->Unlock();
+        mobile(launcher, false);
+        launcher->Lock();
+        CHECK(!launcher->IsMobile());
+        CHECK(!launcher->FindView("menu")->IsHidden());
+        CHECK(launcher->FindView("mobile-body")->IsHidden());
+        CHECK(launcher->Frame().Width() == launcherFrame.Width()
+            && launcher->Frame().Height() == launcherFrame.Height());
+        CheckWindow(launcher);
+        launcher->Quit();
+
+        auto* touch = new EditorWindow(new BBitmap(BRect(0, 0, 1279, 799), B_RGB32), settings);
+        touch->Show(); snooze(100000);
+        touch->Lock();
+        float desktopMinW, desktopMinH;
+        touch->GetSizeLimits(&desktopMinW, &maxW, &desktopMinH, &maxH);
+        auto* touchCanvas = dynamic_cast<CanvasView*>(touch->FindView("canvas"));
+        touch->Unlock();
+        mobile(touch, true);
+        touch->Lock();
+        CHECK(touchCanvas != nullptr && touchCanvas->IsTouch());
+        CHECK(touch->FindView("menu")->IsHidden());
+        CHECK(!touch->FindView("mobile-top")->IsHidden());
+        CHECK(!touch->FindView("mobile-tools")->IsHidden());
+        touch->ResizeTo(719, 1100);
+        touch->UpdateIfNeeded();
+        touch->Unlock();
+        snooze(150000);
+        touch->Lock();
+        CheckWindow(touch);
+        // A phone: the tools at the bottom, the screenshot fitted above.
+        BView* tools = touch->FindView("mobile-tools");
+        CHECK(tools->Frame().bottom >= touch->Bounds().bottom - 1);
+        if (touchCanvas) {
+            CHECK(touchCanvas->Zoom() < 0.6f);
+            CHECK(touchCanvas->Frame().right < touch->Bounds().right);
+        }
+        touch->Unlock();
+        mobile(touch, false);
+        touch->Lock();
+        CHECK(touchCanvas != nullptr && !touchCanvas->IsTouch());
+        CHECK(!touch->FindView("menu")->IsHidden());
+        CHECK(touch->FindView("mobile-top")->IsHidden());
+        touch->GetSizeLimits(&minW, &maxW, &minH, &maxH);
+        CHECK(minW == desktopMinW && minH == desktopMinH);
+        CheckWindow(touch);
+        touch->Quit();
     }
     *const_cast<BFont*>(be_plain_font) = originalPlain;
     *const_cast<BFont*>(be_bold_font) = originalBold;

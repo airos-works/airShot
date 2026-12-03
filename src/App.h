@@ -5,6 +5,7 @@
 #pragma once
 #include <Application.h>
 #include <Bitmap.h>
+#include <FilePanel.h>
 #include <MessageRunner.h>
 
 #include <vector>
@@ -35,7 +36,7 @@ private:
 			void				_CaptureNow();
 			void				_OverlayDone(BMessage* message);
 			void				_Finish(BBitmap* bitmap, float pixelScale);
-			void				_OpenEditor(BBitmap* bitmap, float pixelScale);
+			void				_OpenEditor(BBitmap* bitmap, float pixelScale, bool crop = false);
 			void				_ShowMainWindow();
 			void				_ShowSettings();
 			void				_ApplySettings(const Settings& settings);
@@ -43,6 +44,14 @@ private:
 			void				_CloseOwnWindows();
 			void				_SaveSettings();
 			void				_HideOwnWindows();
+			// air/OS Mobile (AppMobile.cpp): editors hide too, "App" is the
+			// work area, a region is cropped in the editor, and the capture
+			// screen comes back with a toast.
+			void				_HideMobileWindows();
+			void				_ShowHiddenEditors();
+			BBitmap*			_MobileCrop(BBitmap* screen, float scale);
+			void				_MobileDone(const char* text);
+			void				_OpenImage();
 
 			Settings			fSettings;
 			MainWindow*			fMainWindow;
@@ -55,6 +64,11 @@ private:
 			BMessageRunner*		fDelayRunner;
 			BMessageRunner*		fDeskbarRetry;
 			int32				fDeskbarTries;
+
+			bool				fMobile;
+			BRect				fMobileArea;
+			std::vector<BMessenger> fHiddenEditors;
+			BFilePanel*			fOpenPanel;
 };
 
 }  // namespace airshot

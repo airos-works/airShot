@@ -20,3 +20,6 @@ resource file_types message {
 	"types" = "image/tiff",
 	"types" = "image/webp"
 };
+
+// air/OS Mobile: airShot lays itself out for the mobile shell (docs/mobile.md).
+resource(1, "Mobile Kit") #'MOBV' $"01";

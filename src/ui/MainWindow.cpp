@@ -13,6 +13,7 @@
 #include "Messages.h"
 #include "IconButton.h"
 #include "editor/ToolIcons.h"
+#include "ui/Mobile.h"
 
 namespace airshot {
 
@@ -30,7 +31,14 @@ MainWindow::MainWindow(const Settings& settings)
 	:
 	BWindow(BRect(0, 0, 360, 220), "airShot", B_TITLED_WINDOW,
 		B_ASYNCHRONOUS_CONTROLS | B_AUTO_UPDATE_SIZE_LIMITS | B_NOT_ZOOMABLE
-			| B_NOT_RESIZABLE)
+			| B_NOT_RESIZABLE),
+	fMobile(false),
+	fMobileKind(kCaptureFull),
+	fMobileBody(NULL),
+	fMobileKindControl(NULL),
+	fMobileDelay(NULL),
+	fMobileAfter(NULL),
+	fMobileHint(NULL)
 {
 	BMenuBar* menuBar = new BMenuBar("menu");
 	BMenu* app = new BMenu("airShot");
@@ -91,12 +99,15 @@ MainWindow::MainWindow(const Settings& settings)
 			.End()
 		.End();
 
+	_BuildMobile();
 	Update(settings);
 	if (settings.mainWindowFrame.IsValid()
 		&& BScreen().Frame().Contains(settings.mainWindowFrame.LeftTop()))
 		MoveTo(settings.mainWindowFrame.LeftTop());
 	else
 		CenterOnScreen();
+	// air/OS Mobile: the capture screen (MainWindowMobile.cpp).
+	BMobileKit::PrepareWindow(this, [this](bool mobile) { _SetMobileView(mobile); });
 }
 
 
@@ -118,11 +129,15 @@ void MainWindow::Update(const Settings& settings)
 	fFullKey->SetText(KeyLabel(settings.fullHotKey).String());
 	fWindowKey->SetText(KeyLabel(settings.windowHotKey).String());
 	fRegionKey->SetText(KeyLabel(settings.regionHotKey).String());
+	fSettings = settings;
+	_UpdateMobile();
 }
 
 
 void MainWindow::MessageReceived(BMessage* message)
 {
+	if (_MobileMessage(message))
+		return;
 	switch (message->what) {
 		case kMsgCaptureFull:
 		case kMsgCaptureWindow:
@@ -140,6 +155,12 @@ void MainWindow::MessageReceived(BMessage* message)
 
 bool MainWindow::QuitRequested()
 {
+	if (fMobile) {
+		// There is no Deskbar icon or shortcut to come back by: closing
+		// the capture screen ends airShot.
+		be_app->PostMessage(kMsgQuitApp);
+		return false;
+	}
 	// Remember where the window was, then hide instead of quitting: the
 	// shortcuts keep working in the background.
 	BMessage frame(kMsgMainWindowFrame);

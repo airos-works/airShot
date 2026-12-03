@@ -74,6 +74,16 @@ are in screen units, so they look the same at any display scale.
 undo/redo, `Delete` removes the selected annotation, `Alt` + mouse wheel zooms.
 Text: `Enter` finishes, `Shift+Enter` starts a new line, `Esc` discards.
 
+## air/OS Mobile
+
+Under MobileShell airShot switches to a touch layout: a capture screen with a
+big Capture button and segments for what to capture (Screen, App, Region),
+the timer and what happens next (Edit, Copy, Save), and a full-screen editor
+with the tools as icon segments (at the bottom on a phone), a colour and width
+panel, Undo/Redo and a share sheet. airShot hides itself before every
+capture. Leaving the shell gives back the desktop windows. See
+[docs/mobile.md](docs/mobile.md).
+
 ## Command line
 
 ```

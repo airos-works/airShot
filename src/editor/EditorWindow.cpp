@@ -19,32 +19,17 @@
 #include <math.h>
 #include <stdio.h>
 
+#include "EditorMessages.h"
 #include "Export.h"
 #include "Messages.h"
 #include "Palette.h"
 #include "ui/IconButton.h"
+#include "ui/Mobile.h"
 
 namespace airshot {
 
 namespace {
 
-constexpr uint32 kMsgToolBase = 'Tl00';
-constexpr uint32 kMsgColor = 'Colr';
-constexpr uint32 kMsgWidth = 'Wdth';
-constexpr uint32 kMsgFontSize = 'FnSz';
-constexpr uint32 kMsgUndo = 'Undo';
-constexpr uint32 kMsgRedo = 'Redo';
-constexpr uint32 kMsgDelete = 'Dele';
-constexpr uint32 kMsgSave = 'Save';
-constexpr uint32 kMsgSaveAs = 'SvAs';
-constexpr uint32 kMsgCopy = 'Copy';
-constexpr uint32 kMsgZoomIn = 'ZmIn';
-constexpr uint32 kMsgZoomOut = 'ZmOu';
-constexpr uint32 kMsgZoomActual = 'ZmAc';
-constexpr uint32 kMsgZoomFit = 'ZmFt';
-constexpr uint32 kMsgToggleFill = 'TgFl';
-constexpr uint32 kMsgTogglePixelate = 'TgPx';
-constexpr uint32 kMsgInitialZoom = 'InZm';
 
 void AddIconAction(BPrivate::BToolBar* toolbar, uint32 command, BHandler* target,
 	const BBitmap* icon, const char* tooltip, const char* text = NULL, bool lockable = false)
@@ -164,7 +149,26 @@ EditorWindow::EditorWindow(BBitmap* bitmap, const Settings& settings, float pixe
 	fColorIndex(settings.colorIndex),
 	fCursorX(-1),
 	fCursorY(-1),
-	fReported(false)
+	fReported(false),
+	fMobile(false),
+	fMobileCompact(false),
+	fMobileFitted(true),
+	fMobileStyleOpen(false),
+	fMobileShape(kToolRectangle),
+	fStatusItem(NULL),
+	fMobileTop(NULL),
+	fMobileToolBar(NULL),
+	fMobileStyle(NULL),
+	fMobileTitle(NULL),
+	fMobileUndo(NULL),
+	fMobileRedo(NULL),
+	fMobileColor(NULL),
+	fMobileTools(NULL),
+	fMobileSwatches(NULL),
+	fMobileWidth(NULL),
+	fMobileFont(NULL),
+	fMobileFill(NULL),
+	fMobilePixelate(NULL)
 {
 	if (fColorIndex < 0 || fColorIndex >= kPaletteSize)
 		fColorIndex = 0;
@@ -195,6 +199,7 @@ EditorWindow::EditorWindow(BBitmap* bitmap, const Settings& settings, float pixe
 			.SetInsets(B_USE_SMALL_INSETS, 2, B_USE_SMALL_INSETS, 2)
 			.Add(fStatus)
 		.End();
+	_BuildMobile();
 
 	// The image as big as it is on the screen.
 	BRect imageBounds = bitmap->Bounds();
@@ -210,6 +215,8 @@ EditorWindow::EditorWindow(BBitmap* bitmap, const Settings& settings, float pixe
 	AddShortcut('Y', B_COMMAND_KEY, new BMessage(kMsgRedo));
 	AddShortcut('=', B_COMMAND_KEY, new BMessage(kMsgZoomIn));
 	PostMessage(kMsgInitialZoom);
+	// air/OS Mobile: the touch editor (EditorWindowMobile.cpp).
+	BMobileKit::PrepareWindow(this, [this](bool mobile) { _SetMobileView(mobile); });
 }
 
 
@@ -362,6 +369,7 @@ void EditorWindow::_SetTool(Tool tool)
 		fToolBar->SetActionPressed(kMsgToolBase + i, i == tool);
 		fToolItems[i]->SetMarked(i == tool);
 	}
+	_UpdateMobile();
 }
 
 
@@ -374,6 +382,7 @@ void EditorWindow::_UpdateControls()
 	fFillItem->SetMarked(fCanvas->CurrentStyle().filled);
 	fPixelateItem->SetMarked(fCanvas->CurrentStyle().pixelate);
 	_UpdateStatus();
+	_UpdateMobile();
 }
 
 
@@ -407,6 +416,7 @@ void EditorWindow::_UpdateTitle()
 	if (fCanvas->IsDirty())
 		title << " *";
 	SetTitle(title.String());
+	_UpdateMobile();
 }
 
 
@@ -424,6 +434,7 @@ void EditorWindow::_ApplyStyle()
 	style.pixelate = fPixelateItem->IsMarked();
 	fCanvas->SetStyle(style);
 	_ReportState();
+	_UpdateMobile();
 }
 
 
@@ -434,7 +445,9 @@ void EditorWindow::_ReportState()
 	state.AddInt32("color_index", fColorIndex);
 	state.AddFloat("stroke_width", style.strokeWidth);
 	state.AddFloat("font_size", style.fontSize);
-	state.AddRect("frame", Frame());
+	// The touch layout's frame is the shell's, not the desktop window's.
+	if (!fMobile)
+		state.AddRect("frame", Frame());
 	be_app->PostMessage(&state);
 }
 
@@ -459,7 +472,11 @@ status_t EditorWindow::_SaveTo(const char* path, bool notify)
 	fSavedPath.SetTo(path);
 	fCanvas->SetClean();
 	_UpdateTitle();
-	if (notify) {
+	if (notify && fMobile) {
+		BString content("Saved ");
+		content << fSavedPath.Leaf();
+		_MobileNotify(content.String());
+	} else if (notify) {
 		BString content(fSettings.copyWhenSaving ? "Saved and copied to the clipboard\n" : "Saved\n");
 		content << path;
 		Export::Notify("Screenshot saved", content.String());
@@ -493,8 +510,12 @@ void EditorWindow::_Copy()
 	BBitmap* flat = fCanvas->Flatten();
 	if (flat == NULL)
 		return;
-	if (Export::CopyToClipboard(flat) == B_OK)
-		Export::Notify("Copied to clipboard", "The screenshot is ready to paste.");
+	if (Export::CopyToClipboard(flat) == B_OK) {
+		if (fMobile)
+			_MobileNotify("Copied to the clipboard");
+		else
+			Export::Notify("Copied to clipboard", "The screenshot is ready to paste.");
+	}
 	delete flat;
 }
 
@@ -507,6 +528,8 @@ void EditorWindow::MenusBeginning()
 
 void EditorWindow::MessageReceived(BMessage* message)
 {
+	if (_MobileMessage(message))
+		return;
 	if (message->what >= kMsgToolBase && message->what < kMsgToolBase + kToolCount) {
 		_SetTool((Tool)(message->what - kMsgToolBase));
 		return;
@@ -635,6 +658,10 @@ void EditorWindow::MessageReceived(BMessage* message)
 bool EditorWindow::QuitRequested()
 {
 	fCanvas->CommitText();
+	if (fMobile && fCanvas->IsDirty() && fCanvas->CountAnnotations() > 0) {
+		_MobileAskToSave();
+		return false;
+	}
 	if (fCanvas->IsDirty() && fCanvas->CountAnnotations() > 0) {
 		BAlert* alert = new BAlert("Close", "Close the editor without saving the annotated "
 			"screenshot?", "Cancel", "Save", "Don't save", B_WIDTH_AS_USUAL, B_WARNING_ALERT);
@@ -651,6 +678,10 @@ bool EditorWindow::QuitRequested()
 	if (!fReported) {
 		fReported = true;
 		_ReportState();
+	}
+	if (fMobile) {
+		// Back to the capture screen, which hid for the capture.
+		be_app->PostMessage(kMsgShowMainWindow);
 	}
 	return true;
 }

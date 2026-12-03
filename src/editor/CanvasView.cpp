@@ -101,10 +101,17 @@ CanvasView::CanvasView(BBitmap* bitmap, const Style& style, float pixelScale)
 	fMovedSinceSnapshot(false),
 	fCropRect(0, 0, -1, -1),
 	fTextView(NULL),
-	fLastCursor(-1)
+	fLastCursor(-1),
+	fTouch(false),
+	fTouchActive(false),
+	fTouchPan(false),
+	fTouchGliding(false)
 {
 	fDocument.base.reset(bitmap);
 	SetViewColor(B_TRANSPARENT_COLOR);
+	fTouchTimes[0] = fTouchTimes[1] = 0;
+	fTouchPendingCount = 0;
+	fTouchMatches = 0;
 }
 
 
@@ -858,6 +865,8 @@ void CanvasView::MessageReceived(BMessage* message)
 			return;
 		case B_MOUSE_WHEEL_CHANGED:
 		{
+			if (_TouchWheel(message))
+				return;
 			uint32 modifiers = ::modifiers();
 			if ((modifiers & (B_COMMAND_KEY | B_CONTROL_KEY)) != 0) {
 				float delta = message->GetFloat("be:wheel_delta_y", 0);

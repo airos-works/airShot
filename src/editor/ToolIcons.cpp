@@ -67,7 +67,7 @@ std::vector<uint8> TintedIcon(const VectorIcon& icon, rgb_color color)
 }
 
 
-BBitmap* RenderIcon(const VectorIcon& icon, float size)
+BBitmap* RenderIcon(const VectorIcon& icon, float size, const rgb_color* tint)
 {
 	if (!isfinite(size) || size < 1 || size > 1024)
 		return NULL;
@@ -80,7 +80,7 @@ BBitmap* RenderIcon(const VectorIcon& icon, float size)
 	memset(bitmap->Bits(), 0, bitmap->BitsLength());
 	// The native vector rasterizer supplies coverage directly, avoiding the
 	// app_server's offscreen drawing/alpha quirks and any font dependency.
-	rgb_color color = ui_color(B_PANEL_TEXT_COLOR);
+	rgb_color color = tint != NULL ? *tint : ui_color(B_PANEL_TEXT_COLOR);
 	std::vector<uint8> tinted = TintedIcon(icon, color);
 	if (!tinted.empty()) {
 		if (BIconUtils::GetVectorIcon(tinted.data(), tinted.size(), bitmap) == B_OK)
@@ -146,19 +146,19 @@ char ToolShortcut(Tool tool)
 }
 
 
-BBitmap* MakeToolIcon(Tool tool, float size)
+BBitmap* MakeToolIcon(Tool tool, float size, const rgb_color* tint)
 {
 	if (tool < 0 || tool >= kToolCount)
 		return NULL;
-	return RenderIcon(kToolIcons[tool], size);
+	return RenderIcon(kToolIcons[tool], size, tint);
 }
 
 
-BBitmap* MakeActionIcon(ActionIcon icon, float size)
+BBitmap* MakeActionIcon(ActionIcon icon, float size, const rgb_color* tint)
 {
 	if (icon < 0 || icon >= kIconCount)
 		return NULL;
-	return RenderIcon(kActionIcons[icon], size);
+	return RenderIcon(kActionIcons[icon], size, tint);
 }
 
 }  // namespace airshot

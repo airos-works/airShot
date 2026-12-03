@@ -5,7 +5,7 @@
 .DEFAULT_GOAL := all
 CXX ?= g++
 BUILD ?= build-haiku
-CPPFLAGS += -Isrc $(CROSS_CPPFLAGS)
+CPPFLAGS += -Isrc -Ivendor $(CROSS_CPPFLAGS)
 CXXFLAGS ?= -O2 -g
 # Resource tools; tools/build-cross.sh points these at host builds.
 RC ?= rc
@@ -92,7 +92,7 @@ clean:
 
 # Native UI regression checks require a running Haiku app_server.
 .PHONY: check-ui
-$(BUILD)/ui_tests: tests/UITests.cpp $(filter-out $(BUILD)/src/main.o $(BUILD)/src/App.o,$(APP_OBJ))
+$(BUILD)/ui_tests: tests/UITests.cpp $(filter-out $(BUILD)/src/main.o $(BUILD)/src/App.o $(BUILD)/src/AppMobile.o,$(APP_OBJ))
 	$(CXX) $(CPPFLAGS) $(APP_CPPFLAGS) $(CXXFLAGS) $(APP_LDFLAGS) -o $@ $^ $(APP_LIBS) $(APP_LDEND)
 check-ui: $(BUILD)/ui_tests
 	$(BUILD)/ui_tests

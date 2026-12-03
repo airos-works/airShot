@@ -81,6 +81,7 @@ public:
 			void				SelectAll() {}
 			bool				IsDirty() const { return fDirty; }
 			void				SetClean() { fDirty = false; }
+			bool				IsEditingText() const { return fTextView != NULL; }
 			int32				CountAnnotations() const { return fDocument.items.size(); }
 
 			BBitmap*			Flatten() const;
@@ -89,6 +90,11 @@ public:
 
 			void				CommitText();
 			void				CancelText();
+
+			// air/OS Mobile (CanvasTouch.cpp): a finger that moves draws,
+			// though the shell sends its moves as a scroll gesture.
+			void				SetTouch(bool touch);
+			bool				IsTouch() const { return fTouch; }
 
 private:
 	enum DragMode {
@@ -117,6 +123,7 @@ private:
 			void				_UpdateCursor(BPoint viewPoint);
 			void				_SendStatus(BPoint imagePoint);
 			Style				_ImageStyle() const;
+			bool				_TouchWheel(BMessage* message);
 
 			Document			fDocument;
 			std::vector<Document> fUndo;
@@ -140,6 +147,20 @@ private:
 			InlineTextView*		fTextView;
 			BPoint				fTextPosition;
 			int32				fLastCursor;
+
+			// The finger of a touch gesture (CanvasTouch.cpp).
+			bool				fTouch;
+			bool				fTouchActive;
+			bool				fTouchPan;
+			bool				fTouchGliding;
+			BPoint				fTouchPoint;		// where the steps applied so far end
+			// The last steps, applied a few behind (a glide is recognised
+			// only after some steps of it).
+			BPoint				fTouchPending[3];
+			int32				fTouchPendingCount;
+			BPoint				fTouchStep;			// the last step
+			bigtime_t			fTouchTimes[2];		// of the last two steps
+			int32				fTouchMatches;		// steps in a row that glide
 };
 
 }  // namespace airshot

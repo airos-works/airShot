@@ -59,7 +59,9 @@ App::App()
 	fCaptureRequested(false),
 	fDelayRunner(NULL),
 	fDeskbarRetry(NULL),
-	fDeskbarTries(0)
+	fDeskbarTries(0),
+	fMobile(false),
+	fOpenPanel(NULL)
 {
 	fSettings.Load();
 	if (fSettings.hotKeysPaused) {
@@ -75,6 +77,7 @@ App::~App()
 	delete fDelayRunner;
 	delete fDeskbarRetry;
 	delete fScreen;
+	delete fOpenPanel;
 }
 
 
@@ -178,6 +181,21 @@ void App::MessageReceived(BMessage* message)
 		case kMsgCaptureNow:
 			_CaptureNow();
 			break;
+		case kMsgMobileCapture:
+			_StartCapture((CaptureKind)message->GetInt32("kind", kCaptureFull));
+			break;
+		case kMsgMobileState:
+			fMobile = message->GetBool("mobile", false);
+			break;
+		case kMsgOpenImage:
+			_OpenImage();
+			break;
+		case B_SILENT_RELAUNCH:
+			// Started again from the shell's drawer: back to the capture
+			// screen (on the desktop the Deskbar icon and shortcuts are there).
+			if (fMobile)
+				_ShowMainWindow();
+			break;
 		case kMsgSyncDeskbar:
 			_SyncDeskbar();
 			break;
@@ -230,6 +248,10 @@ void App::MessageReceived(BMessage* message)
 
 void App::_HideOwnWindows()
 {
+	if (fMobile) {
+		_HideMobileWindows();
+		return;
+	}
 	if (fMainWindow != NULL && fMainWindow->Lock()) {
 		if (!fMainWindow->IsHidden()) {
 			fSettings.mainWindowFrame = fMainWindow->Frame();
@@ -272,8 +294,21 @@ void App::_CaptureNow()
 	TraceCapture(fScreenScale != 1 ? "screen grabbed in screen pixels" : "screen grabbed");
 	if (fScreen == NULL) {
 		fCapturing = false;
+		if (fMobile)
+			_MobileDone(NULL);
 		(new BAlert("Capture failed", "airShot could not read the screen.", "OK", NULL, NULL,
 			B_WIDTH_AS_USUAL, B_STOP_ALERT))->Go(NULL);
+		return;
+	}
+	if (fMobile) {
+		// No overlay to pick with a pointer: the app area is known, and a
+		// region is cropped in the editor.
+		BBitmap* result = fPendingKind == kCaptureWindow
+			? _MobileCrop(fScreen, fScreenScale) : fScreen;
+		if (result != fScreen)
+			delete fScreen;
+		fScreen = NULL;
+		_Finish(result, fScreenScale);
 		return;
 	}
 	if (fPendingKind == kCaptureFull) {
@@ -347,8 +382,13 @@ void App::_Finish(BBitmap* bitmap, float pixelScale)
 	fCapturing = false;
 	switch (fSettings.afterCapture) {
 		case kAfterCopy:
-			if (Export::CopyToClipboard(bitmap) == B_OK)
-				Export::Notify("Copied to clipboard", "The screenshot is ready to paste.");
+			if (Export::CopyToClipboard(bitmap) == B_OK) {
+				if (fMobile)
+					_MobileDone("Copied to the clipboard");
+				else
+					Export::Notify("Copied to clipboard", "The screenshot is ready to paste.");
+			} else if (fMobile)
+				_MobileDone(NULL);
 			delete bitmap;
 			break;
 
@@ -363,14 +403,21 @@ void App::_Finish(BBitmap* bitmap, float pixelScale)
 			BString path = Export::UniquePath(folder.String(),
 				Export::DefaultFileName(fSettings.filePrefix.String()).String());
 			status_t status = Export::SavePNG(bitmap, path.String());
-			if (status == B_OK) {
+			if (fMobile) {
+				BString saved("Saved ");
+				saved << BPath(path.String()).Leaf();
+				if (status == B_OK && fSettings.copyWhenSaving)
+					Export::CopyToClipboard(bitmap);
+				_MobileDone(status == B_OK ? saved.String() : NULL);
+			}
+			if (status == B_OK && !fMobile) {
 				if (fSettings.copyWhenSaving)
 					Export::CopyToClipboard(bitmap);
 				BString content(fSettings.copyWhenSaving
 					? "Saved and copied to the clipboard\n" : "Saved\n");
 				content << path;
 				Export::Notify("Screenshot saved", content.String());
-			} else {
+			} else if (status != B_OK) {
 				BString text("The screenshot could not be saved to\n");
 				text << path << "\n\n" << strerror(status);
 				(new BAlert("Save failed", text.String(), "OK", NULL, NULL, B_WIDTH_AS_USUAL,
@@ -381,15 +428,24 @@ void App::_Finish(BBitmap* bitmap, float pixelScale)
 		}
 
 		default:
-			_OpenEditor(bitmap, pixelScale);
+			if (fMobile)
+				_ShowHiddenEditors();
+			_OpenEditor(bitmap, pixelScale, fMobile && fPendingKind == kCaptureRegion);
 			break;
 	}
 }
 
 
-void App::_OpenEditor(BBitmap* bitmap, float pixelScale)
+void App::_OpenEditor(BBitmap* bitmap, float pixelScale, bool crop)
 {
 	EditorWindow* editor = new EditorWindow(bitmap, fSettings, pixelScale);
+	if (crop) {
+		// A region on a touch screen: the crop tool is ready for the part
+		// to keep.
+		BMessage tool(kMsgCanvasTool);
+		tool.AddInt32("tool", kToolCrop);
+		editor->PostMessage(&tool);
+	}
 	editor->Show();
 }
 
@@ -470,7 +526,7 @@ void App::_CloseOwnWindows()
 	BWindow* windows[] = {fMainWindow, fSettingsWindow};
 	for (BWindow* window : windows) {
 		if (window != NULL && window->Lock()) {
-			if (window == fMainWindow && !window->IsHidden())
+			if (window == fMainWindow && !window->IsHidden() && !fMobile)
 				fSettings.mainWindowFrame = window->Frame();
 			window->Quit();
 		}

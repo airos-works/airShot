@@ -28,6 +28,11 @@ constexpr uint32 kMsgAbout = 'Abut';
 constexpr uint32 kMsgEditorState = 'EdSt';
 constexpr uint32 kMsgMainWindowFrame = 'MwFr';
 constexpr uint32 kMsgQuitApp = 'QApp';
+// air/OS Mobile: the capture screen's Capture button ("kind"), whether the
+// shell is up ("mobile"), and Open Image (a file panel).
+constexpr uint32 kMsgMobileCapture = 'MbCp';
+constexpr uint32 kMsgMobileState = 'MbSt';
+constexpr uint32 kMsgOpenImage = 'OpIm';
 
 // Capture kinds, also stored in messages as "kind".
 enum CaptureKind {
