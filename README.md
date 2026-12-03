@@ -21,14 +21,14 @@ Flameshot.
 <!-- airos-ci:latest-builds:start -->
 ## Latest builds
 
-Built automatically by air/OS CI from commit `f74c18b` on 2026-11-05 ([all files](https://github.com/airos-works/airShot/releases/tag/latest)).
+Built automatically by air/OS CI from commit `e8d95f1` on 2026-12-03 ([all files](https://github.com/airos-works/airShot/releases/tag/latest)).
 
 | Architecture | Package |
 |---|---|
-| arm64 | [airshot-0.1.0.beta-10-arm64.hpkg](https://github.com/airos-works/airShot/releases/download/latest/airshot-0.1.0.beta-10-arm64.hpkg) |
-| x86_64 | [airshot-0.1.0.beta-10-x86_64.hpkg](https://github.com/airos-works/airShot/releases/download/latest/airshot-0.1.0.beta-10-x86_64.hpkg) |
+| arm64 | [airshot-0.1.0.beta-11-arm64.hpkg](https://github.com/airos-works/airShot/releases/download/latest/airshot-0.1.0.beta-11-arm64.hpkg) |
+| x86_64 | [airshot-0.1.0.beta-11-x86_64.hpkg](https://github.com/airos-works/airShot/releases/download/latest/airshot-0.1.0.beta-11-x86_64.hpkg) |
 
-Install with `pkgman install <file>`, or copy the file into `/boot/system/packages`. Haiku SDK: x86_64 hrev60207-2469-ge9126d4ca7, arm64 hrev60207-2469-ge9126d4ca7.
+Install with `pkgman install <file>`, or copy the file into `/boot/system/packages`. Haiku SDK: x86_64 hrev60207-3265-ge9f04cee30, arm64 hrev60207-3265-ge9f04cee30.
 <!-- airos-ci:latest-builds:end -->
 
 ## Default shortcuts
