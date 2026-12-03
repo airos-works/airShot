@@ -1,5 +1,10 @@
 // Drawing with a finger in air/OS Mobile (docs/mobile.md).
 //
+// The canvas asks for direct touch (Mobile Kit 4): a shell that has it sends
+// a finger on the canvas as a mouse, so the tools need nothing more, and a
+// drag with Select on nothing scrolls the screenshot (kDragPan in
+// CanvasView.cpp). Older shells don't know the request; for them:
+//
 // The shell's touch filter turns a finger that moves into a scroll gesture:
 // it holds the press back, and once the finger has moved sends wheel events
 // with the distance in pixels ("be:wheel_pixel_delta_*") and the gesture's
@@ -51,6 +56,23 @@ void CanvasView::SetTouch(bool touch)
 {
 	fTouch = touch;
 	fTouchActive = false;
+	if (Window() != NULL && (touch || fDirectTouch)) {
+		BMobileKit::SetDirectTouch(this, touch);
+		fDirectTouch = touch;
+	}
+}
+
+
+void CanvasView::_PanBy(BPoint delta)
+{
+	BRect bounds = Bounds();
+	float width = (ImageBounds().Width() + 1) * fZoom;
+	float height = (ImageBounds().Height() + 1) * fZoom;
+	BPoint scroll = bounds.LeftTop() + delta;
+	scroll.x = fmaxf(0, fminf(scroll.x, width - (bounds.Width() + 1)));
+	scroll.y = fmaxf(0, fminf(scroll.y, height - (bounds.Height() + 1)));
+	if (scroll != bounds.LeftTop())
+		ScrollTo(scroll);
 }
 
 

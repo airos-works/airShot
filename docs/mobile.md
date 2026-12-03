@@ -64,18 +64,35 @@ Heavy), the text size (16 to 64), Fill Shapes and Pixelate Blur. It opens
 above the bottom tool bar on a phone and below the tool bar on a tablet.
 
 A finger draws with the chosen tool: drag to draw an arrow, line, shape,
-stroke, highlight, blur or crop rectangle; tap to place text (the shell's
-keyboard comes up) or a numbered counter; with Select, drag an annotation or
-its handles, or drag on nothing to scroll a screenshot shown at actual size.
+stroke, highlight, blur or crop rectangle, in any direction; tap to place
+text (the shell's keyboard comes up) or a numbered counter; with Select, drag
+an annotation or its handles, or drag on nothing to scroll a screenshot shown
+at actual size (in both directions at once). The scroll bars beside the
+canvas scroll with a finger whatever the tool.
 The screenshot fits the window again when the keyboard, a turn or the style
 panel changes the room, unless Actual Size was chosen.
 
 A window narrower than 18 times the Mobile Kit target size (810 px at the
 default font) is a phone. The layout follows `FrameResized`.
 
-### Drawing through the shell's touch filter
+### Direct touch
 
-The shell's touch filter sends a finger that moves as a scroll gesture
+In the touch layout the canvas asks the shell for direct touch (Mobile Kit
+version 4, `BMobileKit::SetDirectTouch(canvas, true)` in
+`CanvasView::SetTouch`), with every tool, Select included: a shell that has
+it sends a finger on the canvas as a mouse (press where it lands, moves,
+release where it lifts), so the tools run exactly as with a mouse, strokes
+and shapes go in any direction, and a long press there neither selects nor
+brings up the shell's edit menu. Panning is part of Select: a finger on
+nothing scrolls the screenshot (`kDragPan`, which follows the finger
+without gliding), and the scroll bars stay outside the direct area. Leaving
+the touch layout switches direct touch off again.
+
+### Drawing through an older shell's touch filter
+
+A shell from before direct touch (MobileShell before Mobile Kit 4) ignores
+the request, and airShot keeps drawing the way it did:
+the shell's touch filter sends a finger that moves as a scroll gesture
 (wheel events with `be:wheel_pixel_delta_*` and `be:wheel_phase`) instead of
 mouse moves. The canvas (`CanvasTouch.cpp`) presses where the pointer is when
 the gesture begins (the touch screen moves the pointer to the finger first),
@@ -100,16 +117,28 @@ mobile → desktop with an editor open. `make check` (host) and the native
 `make check-ui`, which now switches both windows to the touch layout and back,
 pass.
 
+Direct touch was tested in the same VM under MobileShell built from the
+Haiku branch `mobile-direct-touch` (with its `mobile_touch` filter in
+`~/config/non-packaged/add-ons/input_server/filters/`): diagonal arrows,
+rectangles, pen and highlighter strokes, blur and crop at 720×1280 and
+1280×800, moving an arrow diagonally with Select, a diagonal pan at Actual
+Size, text and a long press (no edit menu); then the desktop (the mouse as
+before), and the stock shell of the image, where the scroll-gesture path
+still draws (axis-locked, as before).
+
 ## Gaps
 
-- The touch filter scrolls along one axis when a gesture starts mostly
-  along it (more than twice as far one way as the other) and keeps that for
-  the gesture: such a pen stroke or arrow stays straight along that axis. A
-  second drag on a shape's handle adjusts the other way. A per-window "direct
-  touch" request in the shell would let canvases get plain mouse moves.
-- Once in testing, a stroke started a fraction of a second after the
-  previous one's fling began at the previous stroke's start (the pointer had
-  not moved yet when the gesture began). It did not happen again.
+- Under a shell without direct touch, the touch filter scrolls along one
+  axis when a gesture starts mostly along it (more than twice as far one way
+  as the other) and keeps that for the gesture: such a pen stroke or arrow
+  stays straight along that axis. A second drag on a shape's handle adjusts
+  the other way. Once in that mode a stroke started a fraction of a second
+  after the previous one's fling began at the previous stroke's start (the
+  pointer had not moved yet when the gesture began).
+- At Actual Size, placing text scrolls the screenshot back to its top left
+  corner when the keyboard comes up (the canvas lays out again), so the box
+  being typed into can be out of view; the text lands where it was tapped.
+  Placing text at the fitted size is not affected.
 - Pinch to zoom needs multi-touch, which the shell does not deliver; the
   share sheet switches between Fit to Screen and Actual Size.
 - *Window* capture with a highlight under the pointer and the region overlay

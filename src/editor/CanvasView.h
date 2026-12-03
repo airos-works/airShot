@@ -91,8 +91,9 @@ public:
 			void				CommitText();
 			void				CancelText();
 
-			// air/OS Mobile (CanvasTouch.cpp): a finger that moves draws,
-			// though the shell sends its moves as a scroll gesture.
+			// air/OS Mobile (CanvasTouch.cpp): a finger draws. A shell with
+			// direct touch (Mobile Kit 4) sends it as a mouse; an older one
+			// sends its moves as a scroll gesture, which the canvas follows.
 			void				SetTouch(bool touch);
 			bool				IsTouch() const { return fTouch; }
 
@@ -103,6 +104,7 @@ private:
 		kDragMove,
 		kDragHandle,
 		kDragCrop,
+		kDragPan,		// touch, Select on nothing: the screenshot scrolls
 	};
 
 			BPoint				_ToImage(BPoint viewPoint) const;
@@ -124,6 +126,7 @@ private:
 			void				_SendStatus(BPoint imagePoint);
 			Style				_ImageStyle() const;
 			bool				_TouchWheel(BMessage* message);
+			void				_PanBy(BPoint delta);
 
 			Document			fDocument;
 			std::vector<Document> fUndo;
@@ -150,6 +153,8 @@ private:
 
 			// The finger of a touch gesture (CanvasTouch.cpp).
 			bool				fTouch;
+			bool				fDirectTouch;		// asked the shell for it
+			BPoint				fPanScreen;			// kDragPan: where the finger was
 			bool				fTouchActive;
 			bool				fTouchPan;
 			bool				fTouchGliding;

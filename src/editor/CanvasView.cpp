@@ -103,6 +103,7 @@ CanvasView::CanvasView(BBitmap* bitmap, const Style& style, float pixelScale)
 	fTextView(NULL),
 	fLastCursor(-1),
 	fTouch(false),
+	fDirectTouch(false),
 	fTouchActive(false),
 	fTouchPan(false),
 	fTouchGliding(false)
@@ -659,6 +660,11 @@ void CanvasView::MouseDown(BPoint where)
 			int32 index = _ItemAt(image);
 			_Select(index);
 			fDrag = index >= 0 ? kDragMove : kDragNone;
+			if (index < 0 && fTouch) {
+				// a finger (direct touch) on nothing scrolls
+				fDrag = kDragPan;
+				fPanScreen = ConvertToScreen(where);
+			}
 			break;
 		}
 		case kToolText:
@@ -741,6 +747,15 @@ void CanvasView::MouseMoved(BPoint where, uint32 transit, const BMessage* drag)
 				_InvalidateItem(item);
 			}
 			break;
+		case kDragPan:
+		{
+			BPoint screen = ConvertToScreen(where);
+			_PanBy(fPanScreen - screen);
+			fPanScreen = screen;
+			// where the finger is now, the screenshot having moved
+			image = _ToImage(ConvertFromScreen(screen));
+			break;
+		}
 		case kDragCrop:
 		{
 			fCropRect = BRect(fminf(fPressImage.x, image.x), fminf(fPressImage.y, image.y),
