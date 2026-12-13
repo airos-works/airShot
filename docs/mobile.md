@@ -21,7 +21,7 @@ The Mobile Kit header is pinned in `vendor/mobile-kit`.
 
 ## The capture screen
 
-The launcher becomes the capture screen: a metal bar with the title and ⋯
+The launcher becomes the capture screen: a navigation bar with the title and ⋯
 (Open Image, Settings, About airShot), a big round Capture button, and three
 segmented controls:
 
@@ -43,7 +43,7 @@ shell's drawer shows it.
 
 ## The editor
 
-The screenshot fills the screen, fitted, under a metal bar with:
+The screenshot fills the screen, fitted, under a navigation bar with:
 
 - **Capture** (back): closes the editor (with unsaved annotations, a sheet offers Save,
   Don't Save and Cancel)
