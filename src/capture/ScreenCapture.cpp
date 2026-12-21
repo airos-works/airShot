@@ -215,17 +215,72 @@ void DrawPointer(BBitmap* bitmap, float scale)
 }
 
 
+// A composited direct window sees only its own private surface. Ask the
+// server for the finished desktop, including any pixels last written by
+// the GPU. An older compositor can still supply a logical BScreen capture.
+void* LibBe()
+{
+	static void* image = dlopen("libbe.so", RTLD_LAZY);
+	return image;
+}
+
+
+bool CompositedDesktop()
+{
+	using Query = bool (*)();
+	static Query query = LibBe() != NULL
+		? (Query)dlsym(LibBe(), "is_composited_desktop") : NULL;
+	return query != NULL && query();
+}
+
+
+BBitmap* GrabCompositedPixels(BScreen& screen, const display_mode& mode, float density)
+{
+	using ReadDeviceBitmap = status_t (*)(BScreen*, BBitmap*);
+	static ReadDeviceBitmap read = LibBe() != NULL
+		? (ReadDeviceBitmap)dlsym(LibBe(), "_ZN7BScreen16ReadDeviceBitmapEP7BBitmap") : NULL;
+	if (read == NULL || mode.virtual_width == 0 || mode.virtual_height == 0)
+		return NULL;
+
+	BBitmap* bitmap = new BBitmap(BRect(0, 0, mode.virtual_width - 1,
+		mode.virtual_height - 1), B_RGB32);
+	if (bitmap->InitCheck() != B_OK || read(&screen, bitmap) != B_OK
+		|| ScreenCapture::DeviceScale() != density) {
+		delete bitmap;
+		return NULL;
+	}
+	// RGB32's unused byte is not necessarily opaque after blending.
+	for (int32 y = 0; y < mode.virtual_height; y++) {
+		uint32* row = (uint32*)((uint8*)bitmap->Bits() + y * bitmap->BytesPerRow());
+		for (int32 x = 0; x < mode.virtual_width; x++)
+			row[x] |= 0xff000000;
+	}
+	return bitmap;
+}
+
+
 // The screen in frame buffer pixels, or NULL when the desktop is not scaled
 // or this system cannot read or show them; then the caller grabs it at 100%.
 BBitmap* GrabScreenPixels(bool includeCursor, float& scale)
 {
-	if (ScreenCapture::DeviceScale() <= 1)
+	float density = ScreenCapture::DeviceScale();
+	if (density <= 1)
 		return NULL;
 	BScreen screen;
 	BRect frame = screen.Frame();
 	display_mode mode;
 	if (screen.GetMode(&mode) != B_OK)
 		return NULL;
+
+	if (CompositedDesktop()) {
+		BBitmap* bitmap = GrabCompositedPixels(screen, mode, density);
+		if (bitmap != NULL) {
+			scale = density;
+			if (includeCursor)
+				DrawPointer(bitmap, scale);
+		}
+		return bitmap;
+	}
 
 	ScreenPixelReader* reader = new ScreenPixelReader();
 	reader->Show();
@@ -302,14 +357,8 @@ float ScreenCapture::DeviceScale()
 	// the overlay and the editor need to show screen pixels as they are. It
 	// is looked up at run time so that airShot builds and runs without it.
 	typedef float (*DeviceScaleFunction)(BScreen* screen);
-	static DeviceScaleFunction deviceScale = NULL;
-	static bool looked = false;
-	if (!looked) {
-		void* libbe = dlopen("libbe.so", RTLD_LAZY);
-		if (libbe != NULL)
-			deviceScale = (DeviceScaleFunction)dlsym(libbe, "_ZN7BScreen11DeviceScaleEv");
-		looked = true;
-	}
+	static DeviceScaleFunction deviceScale = LibBe() != NULL
+		? (DeviceScaleFunction)dlsym(LibBe(), "_ZN7BScreen11DeviceScaleEv") : NULL;
 	if (deviceScale == NULL)
 		return 1;
 	BScreen screen;
