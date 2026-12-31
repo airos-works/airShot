@@ -6,6 +6,9 @@ Flameshot.
 - **Three ways to capture**, each on its own keyboard shortcut that works while
   airShot runs in the background: the full screen, a window (highlighted with an
   animated frame as you point at it) or a region you drag out and adjust.
+  When animations are enabled, the selected area flashes briefly on confirmation.
+  On air/OS with window effects, the compositor fades the flash using the
+  existing screen image. The saved capture is unchanged.
 - **An editor for markup**: arrows, lines, rectangles, ellipses, a freehand
   pen, a highlighter, text, numbered markers, blur/pixelate and crop, with
   undo/redo, a colour palette and zoom.

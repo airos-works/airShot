@@ -117,6 +117,7 @@ private:
 			BMessageRunner*		fRunner;
 			float				fPulse;
 			float				fFlash;
+			bigtime_t			fFlashEnd = 0;
 			int32				fLastCursor;
 			BCursor				fCrossCursor;
 			BCursor				fMoveCursor;

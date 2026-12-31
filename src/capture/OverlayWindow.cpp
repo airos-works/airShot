@@ -7,6 +7,10 @@
 #include <Screen.h>
 #include <String.h>
 #include <WindowPrivate.h>
+#if __has_include(<WindowEffects.h>)
+#	include <WindowEffects.h>
+#	include <dlfcn.h>
+#endif
 
 #include <math.h>
 #include <stdio.h>
@@ -243,6 +247,13 @@ void OverlayView::_Tick()
 		fPulse -= 1;
 
 	if (fState == kConfirming) {
+		if (fFlashEnd) {
+			// Only wait for the presentation. The compositor redraws
+			// the highlight without copying the frozen screen each tick.
+			if (system_time() >= fFlashEnd)
+				_SendResult();
+			return;
+		}
 		fFlash -= 0.2f;
 		Invalidate(fShown);
 		if (fFlash <= 0) {
@@ -861,6 +872,19 @@ void OverlayView::_Confirm()
 	fShown = fTarget;
 	fState = kConfirming;
 	fFlash = fAnimate ? 1.0f : 0.0f;
+#if __has_include(<WindowEffects.h>)
+	if (fAnimate) {
+		auto setEffects = (decltype(&set_window_effects))dlsym(RTLD_DEFAULT, "set_window_effects");
+		window_effect flash;
+		flash.initialFrame = flash.frame = fShown;
+		flash.initialColor = window_color_matrix::Gain(115 / 255.f, 140 / 255.f);
+		flash.duration = 5 * kTickInterval;
+		if (setEffects && setEffects(Window(), &flash, 1) == B_OK) {
+			fFlash = 0;
+			fFlashEnd = system_time() + flash.duration;
+		}
+	}
+#endif
 	Invalidate();
 	if (!fAnimate)
 		_SendResult();
