@@ -12,6 +12,12 @@ Flameshot.
 - **An editor for markup**: arrows, lines, rectangles, ellipses, a freehand
   pen, a highlighter, text, numbered markers, blur/pixelate and crop, with
   undo/redo, a colour palette and zoom.
+- **View → Perspective copy…** in the desktop editor opens a snapshot of the
+  screenshot and its markup on a 3D panel when air/OS scene support is
+  available. Drag to change the angle or scroll to zoom. Choose **Front** to
+  look straight at it, **Reset** for the starting angle or **Copy view** to
+  copy the rendered panel and background at the preview's display resolution.
+  The editor keeps your original document.
 - **Sharp on scaled displays**: with HiDPI or fractional scaling (125%, 175%…)
   captures keep every pixel of the screen by default instead of being
   averaged down to 100%; *Settings… ▸ Scaled displays* switches to 100%.

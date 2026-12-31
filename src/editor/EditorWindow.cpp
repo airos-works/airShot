@@ -21,6 +21,9 @@
 
 #include "EditorMessages.h"
 #include "Export.h"
+#if __has_include(<SceneView.h>)
+#	include "PerspectiveWindow.h"
+#endif
 #include "Messages.h"
 #include "Palette.h"
 #include "ui/IconButton.h"
@@ -289,6 +292,13 @@ void EditorWindow::_BuildMenu()
 	view->AddItem(new BMenuItem("Zoom out", new BMessage(kMsgZoomOut), '-'));
 	view->AddItem(new BMenuItem("Actual size", new BMessage(kMsgZoomActual), '0'));
 	view->AddItem(new BMenuItem("Fit to window", new BMessage(kMsgZoomFit), '9'));
+#if __has_include(<SceneView.h>)
+	if (BScene3D::SceneView::Available()) {
+		view->AddSeparatorItem();
+		view->AddItem(new BMenuItem("Perspective copy" B_UTF8_ELLIPSIS,
+			new BMessage('p3dv'), 'J'));
+	}
+#endif
 	fMenuBar->AddItem(view);
 }
 
@@ -602,6 +612,18 @@ void EditorWindow::MessageReceived(BMessage* message)
 		case kMsgZoomActual:
 			fCanvas->SetZoom(fCanvas->ActualZoom());
 			break;
+#if __has_include(<SceneView.h>)
+		case 'p3dv':
+		{
+			fCanvas->CommitText();
+			std::unique_ptr<BBitmap> flat(fCanvas->Flatten());
+			if (flat && flat->Bounds().Width() < 16384 && flat->Bounds().Height() < 16384)
+				(new PerspectiveWindow(*flat, Frame()))->Show();
+			else
+				Export::Notify("Perspective copy", "Could not prepare the screenshot.");
+			break;
+		}
+#endif
 		case kMsgZoomFit:
 			fCanvas->ZoomToFit();
 			break;
